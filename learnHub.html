@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LearnHub - AI Learning Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        // Simple Icon Component
+        const Icon = ({ children, ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                {children}
+            </svg>
+        );
+
+        const BookOpen = (props) => <Icon {...props}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></Icon>;
+        const MessageSquare = (props) => <Icon {...props}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></Icon>;
+        const Brain = (props) => <Icon {...props}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></Icon>;
+        const FileText = (props) => <Icon {...props}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></Icon>;
+        const Clock = (props) => <Icon {...props}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></Icon>;
+        const BarChart3 = (props) => <Icon {...props}><line x1="3" y1="3" x2="3" y2="21"/><line x1="3" y1="21" x2="21" y2="21"/><rect x="7" y="9" width="4" height="12"/><rect x="15" y="5" width="4" height="16"/></Icon>;
+        const Target = (props) => <Icon {...props}><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></Icon>;
+        const Home = (props) => <Icon {...props}><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></Icon>;
+        const ArrowRight = (props) => <Icon {...props}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></Icon>;
+        const Sparkles = (props) => <Icon {...props}><path d="M12 3l1.912 5.813 6.088.287-4.912 3.612 1.912 5.813L12 15l-5 3.525 1.912-5.813L4 9.1l6.088-.287L12 3z"/></Icon>;
+        const Trophy = (props) => <Icon {...props}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></Icon>;
+        const Zap = (props) => <Icon {...props}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></Icon>;
+        const User = (props) => <Icon {...props}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></Icon>;
+        const LogOut = (props) => <Icon {...props}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></Icon>;
+
+        // ============ STORAGE UTILITIES ============
+        const Storage = {
+          save: (key, data) => {
+            try {
+              localStorage.setItem(key, JSON.stringify(data));
+              return true;
+            } catch (error) {
+              console.error('Failed to save data:', error);
+              return false;
+            }
+          },
+          get: (key) => {
+            try {
+              const data = localStorage.getItem(key);
+              return data ? JSON.parse(data) : null;
+            } catch (error) {
+              console.error('Failed to retrieve data:', error);
+              return null;
+            }
+          },
+          remove: (key) => {
+            try {
+              localStorage.removeItem(key);
+              return true;
+            } catch (error) {
+              console.error('Failed to remove data:', error);
+              return false;
+            }
+          }
+        };
+
+        // ============ AUTHENTICATION SYSTEM ============
+        const Auth = {
+          users: Storage.get('learnhub_users') || {},
+          
+          register: function(email, password, name) {
+            if (this.users[email]) {
+              return { success: false, message: 'User already exists' };
+            }
+            
+            this.users[email] = {
+              password: btoa(password), // Simple encoding (not secure for production)
+              name: name,
+              createdAt: new Date().toISOString()
+            };
+            
+            Storage.save('learnhub_users', this.users);
+            return { success: true, message: 'Registration successful' };
+          },
+          
+          login: function(email, password) {
+            const user = this.users[email];
+            if (!user || user.password !== btoa(password)) {
+              return { success: false, message: 'Invalid email or password' };
+            }
+            
+            return { 
+              success: true, 
+              message: 'Login successful',
+              user: { email, name: user.name }
+            };
+          },
+          
+          updateProfile: function(email, updates) {
+            if (!this.users[email]) return false;
+            
+            this.users[email] = { ...this.users[email], ...updates };
+            Storage.save('learnhub_users', this.users);
+            return true;
+          }
+        };
+
+        // ============ AI QUESTION GENERATOR ============
+        const AIQuestionGenerator = {
+          generateQuestions: function(topic, count = 5) {
+            // In a real app, this would call an API
+            // For now, we'll generate questions based on templates
+            
+            const questionTemplates = [
+              {
+                template: "What is the primary function of {topic}?",
+                options: [
+                  "To {function1}",
+                  "To {function2}",
+                  "To {function3}",
+                  "To {function4}"
+                ],
+                correct: 0
+              },
+              {
+                template: "Which of these is a key component of {topic}?",
+                options: [
+                  "{component1}",
+                  "{component2}",
+                  "{component3}",
+                  "{component4}"
+                ],
+                correct: 1
+              },
+              {
+                template: "What is the main advantage of using {topic}?",
+                options: [
+                  "{advantage1}",
+                  "{advantage2}",
+                  "{advantage3}",
+                  "{advantage4}"
+                ],
+                correct: 2
+              },
+              {
+                template: "Which statement about {topic} is correct?",
+                options: [
+                  "{correctStatement}",
+                  "{incorrectStatement1}",
+                  "{incorrectStatement2}",
+                  "{incorrectStatement3}"
+                ],
+                correct: 0
+              },
+              {
+                template: "What is the relationship between {topic} and {relatedTopic}?",
+                options: [
+                  "{relationship1}",
+                  "{relationship2}",
+                  "{relationship3}",
+                  "{relationship4}"
+                ],
+                correct: 3
+              }
+            ];
+            
+            const functions = [
+              "process information", "store data", "facilitate communication", "analyze patterns",
+              "generate output", "manage resources", "control operations", "optimize performance"
+            ];
+            
+            const components = [
+              "interface", "module", "framework", "algorithm",
+              "protocol", "database", "controller", "scheduler"
+            ];
+            
+            const advantages = [
+              "increased efficiency", "better scalability", "improved security", "enhanced usability",
+              "reduced costs", "faster processing", "greater flexibility", "easier maintenance"
+            ];
+            
+            const statements = [
+              "It follows established principles", "It has been widely adopted", "It continues to evolve", 
+              "It addresses specific needs", "It integrates well with other systems"
+            ];
+            
+            const incorrectStatements = [
+              "It is being phased out", "It has limited applications", "It is difficult to implement",
+              "It requires specialized knowledge", "It is not well documented"
+            ];
+            
+            const relationships = [
+              "complementary", "dependent", "independent", "interchangeable",
+              "hierarchical", "sequential", "parallel", "mutually exclusive"
+            ];
+            
+            const relatedTopics = [
+              "data analysis", "system design", "user experience", "performance optimization",
+              "security protocols", "information theory", "computational methods", "algorithm design"
+            ];
+            
+            const questions = [];
+            
+            for (let i = 0; i < count; i++) {
+              const template = questionTemplates[i % questionTemplates.length];
+              const shuffledFunctions = [...functions].sort(() => Math.random() - 0.5);
+              const shuffledComponents = [...components].sort(() => Math.random() - 0.5);
+              const shuffledAdvantages = [...advantages].sort(() => Math.random() - 0.5);
+              const shuffledStatements = [...statements].sort(() => Math.random() - 0.5);
+              const shuffledIncorrectStatements = [...incorrectStatements].sort(() => Math.random() - 0.5);
+              const shuffledRelationships = [...relationships].sort(() => Math.random() - 0.5);
+              const shuffledRelatedTopics = [...relatedTopics].sort(() => Math.random() - 0.5);
+              
+              const questionText = template.template
+                .replace(/{topic}/g, topic)
+                .replace(/{relatedTopic}/g, shuffledRelatedTopics[0]);
+                
+              const options = template.options.map(option => {
+                return option
+                  .replace(/{function1}/g, shuffledFunctions[0])
+                  .replace(/{function2}/g, shuffledFunctions[1])
+                  .replace(/{function3}/g, shuffledFunctions[2])
+                  .replace(/{function4}/g, shuffledFunctions[3])
+                  .replace(/{component1}/g, shuffledComponents[0])
+                  .replace(/{component2}/g, shuffledComponents[1])
+                  .replace(/{component3}/g, shuffledComponents[2])
+                  .replace(/{component4}/g, shuffledComponents[3])
+                  .replace(/{advantage1}/g, shuffledAdvantages[0])
+                  .replace(/{advantage2}/g, shuffledAdvantages[1])
+                  .replace(/{advantage3}/g, shuffledAdvantages[2])
+                  .replace(/{advantage4}/g, shuffledAdvantages[3])
+                  .replace(/{correctStatement}/g, shuffledStatements[0])
+                  .replace(/{incorrectStatement1}/g, shuffledIncorrectStatements[0])
+                  .replace(/{incorrectStatement2}/g, shuffledIncorrectStatements[1])
+                  .replace(/{incorrectStatement3}/g, shuffledIncorrectStatements[2])
+                  .replace(/{relationship1}/g, shuffledRelationships[0])
+                  .replace(/{relationship2}/g, shuffledRelationships[1])
+                  .replace(/{relationship3}/g, shuffledRelationships[2])
+                  .replace(/{relationship4}/g, shuffledRelationships[3]);
+              });
+              
+              questions.push({
+                question: questionText,
+                options: options,
+                correct: template.correct
+              });
+            }
+            
+            return questions;
+          }
+        };
+
+        // ============ AI FLASHCARD GENERATOR ============
+        const AIFlashcardGenerator = {
+          generateFlashcards: function(topic, count = 10) {
+            const concepts = [
+              "Fundamental Principles", "Key Components", "Core Methodology", "Primary Applications",
+              "Historical Development", "Theoretical Framework", "Practical Implementation", "Common Challenges",
+              "Best Practices", "Future Trends", "Major Contributors", "Significant Milestones",
+              "Critical Analysis", "Comparative Study", "Technical Specifications"
+            ];
+            
+            const details = [
+              "involves systematic approaches to problem-solving and analysis",
+              "focuses on efficient data processing and information management",
+              "emphasizes user-centered design and intuitive interfaces",
+              "integrates multiple technologies for comprehensive solutions",
+              "adapts to changing requirements and evolving standards",
+              "balances performance considerations with resource constraints",
+              "prioritizes security and reliability in all operations",
+              "leverages automation to enhance productivity and accuracy",
+              "incorporates feedback mechanisms for continuous improvement",
+              "addresses scalability concerns for future growth",
+              "ensures compatibility with existing systems and protocols",
+              "optimizes workflows to minimize redundancy and delays",
+              "implements robust error handling and recovery procedures",
+              "facilitates collaboration and information sharing",
+              "maintains comprehensive documentation for reference"
+            ];
+            
+            const flashcards = [];
+            
+            for (let i = 0; i < count; i++) {
+              const concept = concepts[i % concepts.length];
+              const detail = details[i % details.length];
+              
+              flashcards.push({
+                front: `${concept} of ${topic}`,
+                back: `The ${concept.toLowerCase()} of ${topic} ${detail}. This aspect is crucial for understanding how ${topic} functions in practical scenarios and contributes to its overall effectiveness.`
+              });
+            }
+            
+            return flashcards;
+          }
+        };
+
+        // ============ AI NOTES GENERATOR ============
+        const AINotesGenerator = {
+          generateNotes: function(topic) {
+            const sections = [
+              {
+                title: "Introduction and Overview",
+                content: `${topic} represents a significant area of study with applications across multiple disciplines. Understanding ${topic} requires examining its fundamental principles, historical context, and practical implementations.`
+              },
+              {
+                title: "Core Concepts and Terminology",
+                content: `Key concepts in ${topic} include specialized terminology that facilitates precise communication among practitioners. Mastering these concepts is essential for deeper engagement with the subject matter.`
+              },
+              {
+                title: "Methodologies and Approaches",
+                content: `Various methodologies have been developed to study and apply ${topic}. These approaches range from theoretical frameworks to practical implementations, each with distinct advantages and limitations.`
+              },
+              {
+                title: "Applications and Use Cases",
+                content: `${topic} finds applications in diverse fields, demonstrating its versatility and relevance. These practical implementations highlight the real-world value of understanding ${topic} principles.`
+              },
+              {
+                title: "Challenges and Considerations",
+                content: `Despite its benefits, ${topic} presents certain challenges that practitioners must address. These considerations include technical limitations, resource constraints, and evolving requirements.`
+              },
+              {
+                title: "Future Directions and Trends",
+                content: `The field of ${topic} continues to evolve, with emerging trends shaping its future development. Staying informed about these directions is crucial for anticipating changes and opportunities.`
+              }
+            ];
+            
+            let notes = `COMPREHENSIVE STUDY NOTES: ${topic.toUpperCase()}\n\n`;
+            
+            sections.forEach((section, index) => {
+              notes += `${index + 1}. ${section.title}\n`;
+              notes += `${section.content}\n\n`;
+              
+              // Add bullet points for each section
+              const bulletPoints = [
+                "Important foundational concepts to master",
+                "Key relationships with related disciplines",
+                "Practical applications in real-world scenarios",
+                "Common misconceptions to avoid",
+                "Resources for further learning and exploration"
+              ];
+              
+              bulletPoints.forEach(point => {
+                notes += `   • ${point}\n`;
+              });
+              
+              notes += '\n';
+            });
+            
+            notes += "STUDY TIPS AND STRATEGIES\n";
+            notes += "• Create a structured study schedule with specific goals\n";
+            notes += "• Use active recall techniques to reinforce learning\n";
+            notes += "• Connect new concepts to existing knowledge\n";
+            notes += "• Practice applying concepts in different contexts\n";
+            notes += "• Review and reflect on your progress regularly\n";
+            
+            return notes;
+          }
+        };
+
+        // ============ LOGIN/SIGNUP PAGE ============
+        function AuthPage({ onLogin, onSignup }) {
+          const [isLogin, setIsLogin] = useState(true);
+          const [formData, setFormData] = useState({
+            name: '',
+            email: '',
+            password: '',
+            confirmPassword: ''
+          });
+          const [error, setError] = useState('');
+          const [loading, setLoading] = useState(false);
+
+          const handleSubmit = (e) => {
+            e.preventDefault();
+            setError('');
+            setLoading(true);
+
+            if (isLogin) {
+              const result = Auth.login(formData.email, formData.password);
+              if (result.success) {
+                onLogin(result.user);
+              } else {
+                setError(result.message);
+              }
+            } else {
+              if (formData.password !== formData.confirmPassword) {
+                setError('Passwords do not match');
+                setLoading(false);
+                return;
+              }
+              
+              const result = Auth.register(formData.email, formData.password, formData.name);
+              if (result.success) {
+                onSignup({ email: formData.email, name: formData.name });
+              } else {
+                setError(result.message);
+              }
+            }
+            
+            setLoading(false);
+          };
+
+          const handleChange = (e) => {
+            setFormData({
+              ...formData,
+              [e.target.name]: e.target.value
+            });
+          };
+
+          return (
+            <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4 sm:px-6 lg:px-8">
+              <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-2xl shadow-xl">
+                <div className="text-center">
+                  <div className="flex items-center justify-center mb-6">
+                    <Sparkles className="w-10 h-10 text-indigo-600" />
+                    <h1 className="ml-2 text-3xl font-bold text-indigo-600">LearnHub</h1>
+                  </div>
+                  <h2 className="text-2xl font-bold text-gray-900">
+                    {isLogin ? 'Sign in to your account' : 'Create your account'}
+                  </h2>
+                  <p className="mt-2 text-sm text-gray-600">
+                    {isLogin ? "Don't have an account? " : "Already have an account? "}
+                    <button
+                      type="button"
+                      className="font-medium text-indigo-600 hover:text-indigo-500 transition"
+                      onClick={() => setIsLogin(!isLogin)}
+                    >
+                      {isLogin ? 'Sign up' : 'Sign in'}
+                    </button>
+                  </p>
+                </div>
+                
+                {error && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+                    {error}
+                  </div>
+                )}
+                
+                <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+                  {!isLogin && (
+                    <div>
+                      <label htmlFor="name" className="block text-sm font-medium text-gray-700">
+                        Full Name
+                      </label>
+                      <input
+                        id="name"
+                        name="name"
+                        type="text"
+                        required={!isLogin}
+                        value={formData.name}
+                        onChange={handleChange}
+                        className="mt-1 appearance-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10"
+                        placeholder="Enter your full name"
+                      />
+                    </div>
+                  )}
+                  
+                  <div>
+                    <label htmlFor="email" className="block text-sm font-medium text-gray-700">
+                      Email Address
+                    </label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      required
+                      value={formData.email}
+                      onChange={handleChange}
+                      className="mt-1 appearance-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10"
+                      placeholder="Enter your email"
+                    />
+                  </div>
+                  
+                  <div>
+                    <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+                      Password
+                    </label>
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      required
+                      value={formData.password}
+                      onChange={handleChange}
+                      className="mt-1 appearance-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10"
+                      placeholder="Enter your password"
+                    />
+                  </div>
+                  
+                  {!isLogin && (
+                    <div>
+                      <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
+                        Confirm Password
+                      </label>
+                      <input
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        type="password"
+                        required={!isLogin}
+                        value={formData.confirmPassword}
+                        onChange={handleChange}
+                        className="mt-1 appearance-none relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-lg focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10"
+                        placeholder="Confirm your password"
+                      />
+                    </div>
+                  )}
+                  
+                  <div>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition disabled:opacity-70"
+                    >
+                      {loading ? (
+                        <span>Processing...</span>
+                      ) : (
+                        <span>{isLogin ? 'Sign in' : 'Sign up'}</span>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          );
+        }
+
+        // ============ NAVIGATION BUTTON ============
+        function NavButton({ icon: Icon, label, onClick, active = false }) {
+          return (
+            <button 
+              onClick={onClick} 
+              className={`flex items-center gap-1 px-3 py-2 rounded-lg transition text-sm font-medium ${
+                active 
+                  ? 'bg-indigo-600 text-white' 
+                  : 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'
+              }`}
+              aria-label={label}
+            >
+              <Icon className="w-4 h-4" />
+              <span className="hidden sm:inline">{label}</span>
+            </button>
+          );
+        }
+
+        // ============ HOME PAGE ============
+        function HomePage({ setCurrentPage, user }) {
+          const features = [
+            { icon: MessageSquare, title: 'AI Chatbot', desc: 'Get help navigating LearnHub', color: 'bg-blue-500', page: 'chatbot' },
+            { icon: Brain, title: 'Quiz Generator', desc: 'AI-powered custom quizzes', color: 'bg-purple-500', page: 'quiz' },
+            { icon: BookOpen, title: 'Flashcards', desc: 'AI-generated study cards', color: 'bg-pink-500', page: 'flashcards' },
+            { icon: FileText, title: 'Study Notes', desc: 'AI-created structured notes', color: 'bg-green-500', page: 'notes' },
+            { icon: Clock, title: 'Study Timer', desc: 'Pomodoro technique timer', color: 'bg-orange-500', page: 'timer' },
+            { icon: BarChart3, title: 'Analytics', desc: 'Track your progress', color: 'bg-indigo-500', page: 'analytics' }
+          ];
+
+          return (
+            <div className="space-y-12">
+              <div className="text-center space-y-4 py-12">
+                <h1 className="text-5xl font-bold text-gray-800">
+                  Welcome to <span className="text-indigo-600">LearnHub</span>
+                  {user && <span className="text-3xl block mt-2">👋 Hi, {user.name}!</span>}
+                </h1>
+                <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+                  Your AI-powered learning companion. Study smarter, not harder.
+                </p>
+              </div>
+
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {features.map((feature, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setCurrentPage(feature.page)}
+                    className="bg-white p-6 rounded-xl shadow-lg hover:shadow-2xl transition transform hover:-translate-y-1 text-left group"
+                    aria-label={`Go to ${feature.title}`}
+                  >
+                    <div className={`${feature.color} w-14 h-14 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition`}>
+                      <feature.icon className="w-8 h-8 text-white" />
+                    </div>
+                    <h3 className="text-xl font-bold text-gray-800 mb-2">{feature.title}</h3>
+                    <p className="text-gray-600 mb-4">{feature.desc}</p>
+                    <div className="flex items-center text-indigo-600 font-medium">
+                      Get Started <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-2 transition" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        // ============ CHATBOT ============
+        function Chatbot({ user }) {
+          const [messages, setMessages] = useState([]);
+          const [input, setInput] = useState('');
+
+          useEffect(() => {
+            setMessages([{ 
+              role: 'assistant', 
+              content: `Hi ${user.name}! I'm your LearnHub AI assistant. How can I help you with your studies today?` 
+            }]);
+          }, [user.name]);
+
+          const sendMessage = () => {
+            if (!input.trim()) return;
+
+            const userMsg = input.trim().toLowerCase();
+            setInput('');
+
+            setMessages(prev => [...prev, { role: 'user', content: input.trim() }]);
+
+            // Simple keyword matching with AI-like responses
+            let response = "I'm here to help you with your studies! You can ask me about creating quizzes, flashcards, study notes, using the timer, or checking your analytics.";
+            
+            if (userMsg.includes('quiz')) {
+              response = "I can help you create custom quizzes on any topic! Just go to the Quiz Generator, enter your topic, and I'll create personalized questions for you to test your knowledge.";
+            } else if (userMsg.includes('flashcard')) {
+              response = "Flashcards are a great way to memorize key concepts! Visit the Flashcard Generator, tell me your topic, and I'll create a set of flashcards with questions and detailed answers.";
+            } else if (userMsg.includes('note')) {
+              response = "Need organized study notes? Go to the Study Notes Generator, enter your subject, and I'll create comprehensive notes with key concepts, examples, and study tips.";
+            } else if (userMsg.includes('timer') || userMsg.includes('pomodoro')) {
+              response = "The Pomodoro Technique is excellent for focused studying! Use the Study Timer for 25-minute study sessions followed by 5-minute breaks to maximize your productivity.";
+            } else if (userMsg.includes('analytic') || userMsg.includes('progress')) {
+              response = "Check your Analytics dashboard to see your quiz performance, study patterns, and progress over time. It helps identify your strengths and areas for improvement.";
+            } else if (userMsg.includes('help')) {
+              response = "I can assist you with:\n• Creating custom quizzes on any topic\n• Generating flashcards for memorization\n• Creating structured study notes\n• Using the Pomodoro study timer\n• Tracking your learning progress\n\nWhat would you like to explore?";
+            }
+
+            setTimeout(() => {
+              setMessages(prev => [...prev, { role: 'assistant', content: response }]);
+            }, 500);
+          };
+
+          return (
+            <div className="max-w-3xl mx-auto bg-white rounded-xl shadow-xl p-6 min-h-[600px] flex flex-col">
+              <h2 className="text-2xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <MessageSquare className="w-6 h-6 text-indigo-600" />
+                AI Study Assistant
+              </h2>
+
+              <div className="flex-1 overflow-y-auto space-y-4 mb-4 p-4 bg-gray-50 rounded-lg">
+                {messages.map((msg, idx) => (
+                  <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    <div 
+                      className={`max-w-[80%] p-3 rounded-lg whitespace-pre-wrap ${msg.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-white text-gray-800 shadow'}`}
+                      role={msg.role === 'user' ? 'user-message' : 'assistant-message'}
+                    >
+                      {msg.content}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
+                  placeholder="Ask me about studying..."
+                  className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  aria-label="Chat input"
+                />
+                <button 
+                  onClick={sendMessage} 
+                  className="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium"
+                  aria-label="Send message"
+                >
+                  Send
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        // ============ QUIZ GENERATOR ============
+        function QuizGenerator({ user }) {
+          const [topic, setTopic] = useState('');
+          const [questions, setQuestions] = useState([]);
+          const [currentQ, setCurrentQ] = useState(0);
+          const [userAnswers, setUserAnswers] = useState({});
+          const [showResults, setShowResults] = useState(false);
+          const [loading, setLoading] = useState(false);
+
+          const generateQuiz = () => {
+            if (!topic.trim()) return;
+            
+            setLoading(true);
+            
+            // Simulate API call delay
+            setTimeout(() => {
+              const generatedQuestions = AIQuestionGenerator.generateQuestions(topic, 10);
+              setQuestions(generatedQuestions);
+              setCurrentQ(0);
+              setUserAnswers({});
+              setShowResults(false);
+              setLoading(false);
+            }, 1500);
+          };
+
+          const submitQuiz = () => {
+            const score = questions.reduce((acc, q, idx) => 
+              acc + (userAnswers[idx] === q.correct ? 1 : 0), 0);
+            
+            const scores = Storage.get('quizScores') || [];
+            scores.push({
+              topic: topic,
+              score,
+              total: questions.length,
+              date: new Date().toISOString(),
+              userName: user.name
+            });
+            Storage.save('quizScores', scores);
+            
+            setShowResults(true);
+          };
+
+          if (questions.length === 0) {
+            return (
+              <div className="max-w-4xl mx-auto">
+                <h2 className="text-3xl font-bold text-gray-800 mb-6 text-center">AI Quiz Generator</h2>
+                
+                <div className="bg-white rounded-xl shadow-xl p-8">
+                  <p className="text-gray-600 mb-4">Enter any topic and I'll generate a custom quiz for you!</p>
+                  <div className="flex gap-4">
+                    <input
+                      type="text"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && generateQuiz()}
+                      placeholder="Enter a topic (e.g., Machine Learning, World History, Biology)"
+                      className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      aria-label="Enter topic for quiz"
+                    />
+                    <button
+                      onClick={generateQuiz}
+                      disabled={!topic.trim() || loading}
+                      className="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:bg-gray-400 transition font-medium"
+                      aria-label="Generate quiz"
+                    >
+                      {loading ? 'Generating...' : 'Generate Quiz'}
+                    </button>
+                  </div>
+                  
+                  {loading && (
+                    <div className="mt-6 text-center">
+                      <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+                      <p className="mt-2 text-gray-600">AI is generating your quiz questions...</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          }
+
+          if (showResults) {
+            const score = questions.reduce((acc, q, idx) => 
+              acc + (userAnswers[idx] === q.correct ? 1 : 0), 0);
+            
+            return (
+              <div className="max-w-3xl mx-auto bg-white rounded-xl shadow-xl p-8 text-center">
+                <Trophy className="w-20 h-20 text-yellow-500 mx-auto mb-4" />
+                <h2 className="text-4xl font-bold text-gray-800 mb-4">Quiz Complete!</h2>
+                <div className="text-6xl font-bold text-indigo-600 mb-6">{score}/10</div>
+                <p className="text-xl text-gray-600 mb-8">
+                  {score >= 8 ? 'Excellent work! 🌟' : score >= 6 ? 'Good job! 👍' : 'Keep practicing! 💪'}
+                </p>
+                
+                <div className="space-y-3 text-left mb-8 max-h-96 overflow-y-auto">
+                  {questions.map((q, idx) => (
+                    <div key={idx} className={`p-4 rounded-lg ${userAnswers[idx] === q.correct ? 'bg-green-50 border-2 border-green-200' : 'bg-red-50 border-2 border-red-200'}`}>
+                      <div className="font-medium mb-2">
+                        {idx + 1}. {q.question}
+                      </div>
+                      <div className="text-sm">
+                        <span className={userAnswers[idx] === q.correct ? 'text-green-600 font-semibold' : 'text-red-600'}>
+                          Your answer: {q.options[userAnswers[idx]]}
+                        </span>
+                        {userAnswers[idx] !== q.correct && (
+                          <span className="text-green-600 ml-2">
+                            ✓ Correct: {q.options[q.correct]}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  onClick={() => {
+                    setQuestions([]);
+                    setTopic('');
+                  }}
+                  className="px-8 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium"
+                  aria-label="Take another quiz"
+                >
+                  Take Another Quiz
+                </button>
+              </div>
+            );
+          }
+
+          const q = questions[currentQ];
+
+          return (
+            <div className="max-w-3xl mx-auto bg-white rounded-xl shadow-xl p-8">
+              <div className="flex justify-between items-center mb-6">
+                <div className="text-sm text-gray-600">Question {currentQ + 1} of {questions.length}</div>
+                <div className="text-sm font-medium text-indigo-600">{topic}</div>
+              </div>
+
+              <div className="mb-8">
+                <div className="h-2 bg-gray-200 rounded-full mb-6">
+                  <div 
+                    className="h-2 bg-indigo-600 rounded-full transition-all" 
+                    style={{width: `${((currentQ + 1) / questions.length) * 100}%`}}
+                    aria-label={`Progress: ${currentQ + 1} of ${questions.length} questions`}
+                  ></div>
+                </div>
+
+                <h3 className="text-2xl font-bold text-gray-800 mb-6">{q.question}</h3>
+
+                <div className="space-y-3">
+                  {q.options.map((option, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => setUserAnswers({...userAnswers, [currentQ]: idx})}
+                      className={`w-full p-4 rounded-lg text-left transition ${
+                        userAnswers[currentQ] === idx
+                          ? 'bg-indigo-600 text-white shadow-lg'
+                          : 'bg-gray-100 hover:bg-gray-200'
+                      }`}
+                      aria-label={`Option ${String.fromCharCode(65 + idx)}: ${option}`}
+                    >
+                      <span className="font-medium">{String.fromCharCode(65 + idx)}.</span> {option}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                {currentQ > 0 && (
+                  <button
+                    onClick={() => setCurrentQ(currentQ - 1)}
+                    className="px-6 py-3 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition"
+                    aria-label="Previous question"
+                  >
+                    Previous
+                  </button>
+                )}
+                {currentQ < questions.length - 1 ? (
+                  <button
+                    onClick={() => setCurrentQ(currentQ + 1)}
+                    disabled={userAnswers[currentQ] === undefined}
+                    className="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:bg-gray-400 transition"
+                    aria-label="Next question"
+                  >
+                    Next
+                  </button>
+                ) : (
+                  <button
+                    onClick={submitQuiz}
+                    disabled={Object.keys(userAnswers).length !== questions.length}
+                    className="flex-1 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition"
+                    aria-label="Submit quiz"
+                  >
+                    Submit Quiz
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        // ============ FLASHCARD GENERATOR ============
+        function FlashcardGenerator() {
+          const [topic, setTopic] = useState('');
+          const [flashcards, setFlashcards] = useState([]);
+          const [currentCard, setCurrentCard] = useState(0);
+          const [flipped, setFlipped] = useState(false);
+          const [loading, setLoading] = useState(false);
+
+          const generateFlashcards = () => {
+            if (!topic.trim()) return;
+            
+            setLoading(true);
+            
+            // Simulate API call delay
+            setTimeout(() => {
+              const generatedFlashcards = AIFlashcardGenerator.generateFlashcards(topic, 10);
+              setFlashcards(generatedFlashcards);
+              setCurrentCard(0);
+              setFlipped(false);
+              setLoading(false);
+            }, 1500);
+          };
+
+          if (flashcards.length === 0) {
+            return (
+              <div className="max-w-4xl mx-auto">
+                <h2 className="text-3xl font-bold text-gray-800 mb-6 text-center">AI Flashcard Generator</h2>
+                
+                <div className="bg-white rounded-xl shadow-xl p-8">
+                  <p className="text-gray-600 mb-4">Enter any topic and I'll create custom flashcards for you!</p>
+                  <div className="flex gap-4">
+                    <input
+                      type="text"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && generateFlashcards()}
+                      placeholder="Enter a topic (e.g., Python Programming, Human Anatomy, Calculus)"
+                      className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
+                      aria-label="Enter topic for flashcards"
+                    />
+                    <button
+                      onClick={generateFlashcards}
+                      disabled={!topic.trim() || loading}
+                      className="px-6 py-3 bg-pink-600 text-white rounded-lg hover:bg-pink-700 disabled:bg-gray-400 transition font-medium"
+                      aria-label="Generate flashcards"
+                    >
+                      {loading ? 'Generating...' : 'Generate Flashcards'}
+                    </button>
+                  </div>
+                  
+                  {loading && (
+                    <div className="mt-6 text-center">
+                      <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-pink-600"></div>
+                      <p className="mt-2 text-gray-600">AI is generating your flashcards...</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          }
+
+          const card = flashcards[currentCard];
+
+          return (
+            <div className="max-w-3xl mx-auto">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-gray-800">{topic}</h2>
+                <button 
+                  onClick={() => { setFlashcards([]); setTopic(''); }} 
+                  className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition text-sm"
+                  aria-label="Create new flashcards"
+                >
+                  New Topic
+                </button>
+              </div>
+
+              <div className="text-center mb-4 text-gray-600">
+                Card {currentCard + 1} of {flashcards.length}
+              </div>
+
+              <div 
+                onClick={() => setFlipped(!flipped)}
+                className="bg-white rounded-xl shadow-2xl p-12 min-h-[400px] flex items-center justify-center cursor-pointer hover:shadow-3xl transition transform hover:scale-105"
+                role="button"
+                aria-label={`Flashcard ${currentCard + 1}: ${flipped ? 'Answer' : 'Question'}`}
+                tabIndex={0}
+                onKeyPress={(e) => e.key === 'Enter' && setFlipped(!flipped)}
+              >
+                <div className="text-center">
+                  <div className="text-sm text-gray-500 mb-4">{flipped ? 'Answer' : 'Question'}</div>
+                  <div className="text-2xl font-medium text-gray-800">
+                    {flipped ? card.back : card.front}
+                  </div>
+                  <div className="text-sm text-gray-400 mt-8">Click to flip</div>
+                </div>
+              </div>
+
+              <div className="flex gap-4 mt-6">
+                <button
+                  onClick={() => {
+                    setCurrentCard(Math.max(0, currentCard - 1));
+                    setFlipped(false);
+                  }}
+                  disabled={currentCard === 0}
+                  className="flex-1 px-6 py-3 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 disabled:bg-gray-100 disabled:text-gray-400 transition"
+                  aria-label="Previous card"
+                >
+                  Previous
+                </button>
+                <button
+                  onClick={() => {
+                    setCurrentCard(Math.min(flashcards.length - 1, currentCard + 1));
+                    setFlipped(false);
+                  }}
+                  disabled={currentCard === flashcards.length - 1}
+                  className="flex-1 px-6 py-3 bg-pink-600 text-white rounded-lg hover:bg-pink-700 disabled:bg-gray-400 transition"
+                  aria-label="Next card"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        // ============ NOTES GENERATOR ============
+        function NotesGenerator() {
+          const [topic, setTopic] = useState('');
+          const [notes, setNotes] = useState('');
+          const [loading, setLoading] = useState(false);
+
+          const generateNotes = () => {
+            if (!topic.trim()) return;
+            
+            setLoading(true);
+            
+            // Simulate API call delay
+            setTimeout(() => {
+              const generatedNotes = AINotesGenerator.generateNotes(topic);
+              setNotes(generatedNotes);
+              setLoading(false);
+            }, 1500);
+          };
+
+          if (!notes) {
+            return (
+              <div className="max-w-4xl mx-auto">
+                <h2 className="text-3xl font-bold text-gray-800 mb-6 text-center">AI Study Notes Generator</h2>
+                
+                <div className="bg-white rounded-xl shadow-xl p-8">
+                  <p className="text-gray-600 mb-4">Enter any topic and I'll create comprehensive study notes!</p>
+                  <div className="flex gap-4">
+                    <input
+                      type="text"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && generateNotes()}
+                      placeholder="Enter a topic (e.g., Machine Learning, World War II, Organic Chemistry)"
+                      className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                      aria-label="Enter topic for study notes"
+                    />
+                    <button
+                      onClick={generateNotes}
+                      disabled={!topic.trim() || loading}
+                      className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 transition font-medium"
+                      aria-label="Generate study notes"
+                    >
+                      {loading ? 'Generating...' : 'Generate Notes'}
+                    </button>
+                  </div>
+                  
+                  {loading && (
+                    <div className="mt-6 text-center">
+                      <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+                      <p className="mt-2 text-gray-600">AI is generating your study notes...</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div className="max-w-4xl mx-auto">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-2xl font-bold text-gray-800">{topic}</h2>
+                <button 
+                  onClick={() => { setNotes(''); setTopic(''); }} 
+                  className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition text-sm"
+                  aria-label="Create new study notes"
+                >
+                  New Topic
+                </button>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-xl p-8 whitespace-pre-wrap font-mono text-sm max-h-[70vh] overflow-y-auto">
+                {notes}
+              </div>
+            </div>
+          );
+        }
+
+        // ============ STUDY TIMER ============
+        function StudyTimer() {
+          const [minutes, setMinutes] = useState(25);
+          const [seconds, setSeconds] = useState(0);
+          const [isActive, setIsActive] = useState(false);
+          const [isBreak, setIsBreak] = useState(false);
+          const [sessions, setSessions] = useState(0);
+
+          useEffect(() => {
+            let interval = null;
+            if (isActive) {
+              interval = setInterval(() => {
+                if (seconds === 0) {
+                  if (minutes === 0) {
+                    setIsActive(false);
+                    if (!isBreak) {
+                      setSessions(sessions + 1);
+                      alert('Study session complete! Time for a break.');
+                      setMinutes(5);
+                      setIsBreak(true);
+                    } else {
+                      alert('Break over! Ready for another session?');
+                      setMinutes(25);
+                      setIsBreak(false);
+                    }
+                  } else {
+                    setMinutes(minutes - 1);
+                    setSeconds(59);
+                  }
+                } else {
+                  setSeconds(seconds - 1);
+                }
+              }, 1000);
+            }
+            return () => clearInterval(interval);
+          }, [isActive, minutes, seconds, isBreak, sessions]);
+
+          const resetTimer = () => {
+            setIsActive(false);
+            setMinutes(isBreak ? 5 : 25);
+            setSeconds(0);
+          };
+
+          return (
+            <div className="max-w-2xl mx-auto">
+              <h2 className="text-3xl font-bold text-gray-800 mb-6 text-center">Pomodoro Study Timer</h2>
+              
+              <div className="bg-white rounded-xl shadow-xl p-12 text-center">
+                <div className={`text-sm font-medium mb-4 ${isBreak ? 'text-green-600' : 'text-orange-600'}`}>
+                  {isBreak ? '☕ Break Time' : '📚 Study Session'}
+                </div>
+                
+                <div className="text-8xl font-bold text-gray-800 mb-8">
+                  {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+                </div>
+
+                <div className="flex gap-4 justify-center mb-8">
+                  <button
+                    onClick={() => setIsActive(!isActive)}
+                    className={`px-8 py-4 rounded-lg font-bold text-lg transition ${
+                      isActive 
+                        ? 'bg-red-600 hover:bg-red-700 text-white' 
+                        : 'bg-green-600 hover:bg-green-700 text-white'
+                    }`}
+                    aria-label={isActive ? 'Pause timer' : 'Start timer'}
+                  >
+                    {isActive ? 'Pause' : 'Start'}
+                  </button>
+                  <button
+                    onClick={resetTimer}
+                    className="px-8 py-4 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition font-bold text-lg"
+                    aria-label="Reset timer"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                <div className="text-gray-600">
+                  <div className="text-sm mb-2">Sessions Completed Today</div>
+                  <div className="text-4xl font-bold text-orange-600">{sessions}</div>
+                </div>
+              </div>
+
+              <div className="mt-8 bg-white rounded-xl shadow-xl p-6">
+                <h3 className="font-bold text-gray-800 mb-3">How it works:</h3>
+                <ul className="text-gray-600 space-y-2 text-sm">
+                  <li>✓ Study for 25 minutes with full focus</li>
+                  <li>✓ Take a 5-minute break</li>
+                  <li>✓ Repeat for maximum productivity</li>
+                  <li>✓ After 4 sessions, take a longer 15-30 min break</li>
+                </ul>
+              </div>
+            </div>
+          );
+        }
+
+        // ============ ANALYTICS DASHBOARD ============
+        function Analytics({ user }) {
+          const scores = Storage.get('quizScores') || [];
+
+          const userScores = scores.filter(score => score.userName === user.name);
+          
+          const topicStats = {};
+          userScores.forEach(score => {
+            if (!topicStats[score.topic]) {
+              topicStats[score.topic] = { total: 0, count: 0 };
+            }
+            topicStats[score.topic].total += score.score;
+            topicStats[score.topic].count += 1;
+          });
+
+          const avgScores = Object.entries(topicStats).map(([topic, data]) => ({
+            topic,
+            avg: ((data.total / data.count / 10) * 100).toFixed(1)
+          }));
+
+          const totalQuizzes = userScores.length;
+          const overallAvg = userScores.length > 0 
+            ? ((userScores.reduce((sum, s) => sum + s.score, 0) / (userScores.length * 10)) * 100).toFixed(1)
+            : 0;
+
+          return (
+            <div className="max-w-6xl mx-auto">
+              <h2 className="text-3xl font-bold text-gray-800 mb-8 text-center">Your Learning Analytics</h2>
+
+              <div className="grid md:grid-cols-3 gap-6 mb-8">
+                <div className="bg-white rounded-xl shadow-lg p-6 text-center">
+                  <Brain className="w-12 h-12 text-indigo-600 mx-auto mb-3" />
+                  <div className="text-3xl font-bold text-gray-800">{totalQuizzes}</div>
+                  <div className="text-gray-600">Quizzes Taken</div>
+                </div>
+                <div className="bg-white rounded-xl shadow-lg p-6 text-center">
+                  <Target className="w-12 h-12 text-green-600 mx-auto mb-3" />
+                  <div className="text-3xl font-bold text-gray-800">{overallAvg}%</div>
+                  <div className="text-gray-600">Average Score</div>
+                </div>
+                <div className="bg-white rounded-xl shadow-lg p-6 text-center">
+                  <Trophy className="w-12 h-12 text-yellow-500 mx-auto mb-3" />
+                  <div className="text-3xl font-bold text-gray-800">
+                    {userScores.filter(s => s.score >= 8).length}
+                  </div>
+                  <div className="text-gray-600">High Scores (8+)</div>
+                </div>
+              </div>
+
+              {avgScores.length > 0 && (
+                <div className="bg-white rounded-xl shadow-lg p-8 mb-8">
+                  <h3 className="text-xl font-bold text-gray-800 mb-6">Performance by Topic</h3>
+                  <div className="space-y-4">
+                    {avgScores.map((item, idx) => (
+                      <div key={idx}>
+                        <div className="flex justify-between mb-2">
+                          <span className="text-gray-700 font-medium">{item.topic}</span>
+                          <span className="text-indigo-600 font-bold">{item.avg}%</span>
+                        </div>
+                        <div className="h-3 bg-gray-200 rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-indigo-600 rounded-full transition-all"
+                            style={{width: `${item.avg}%`}}
+                            aria-label={`${item.topic}: ${item.avg}%`}
+                          ></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {userScores.length > 0 && (
+                <div className="bg-white rounded-xl shadow-lg p-8">
+                  <h3 className="text-xl font-bold text-gray-800 mb-6">Recent Quiz History</h3>
+                  <div className="space-y-3">
+                    {userScores.slice(-10).reverse().map((score, idx) => (
+                      <div key={idx} className="flex justify-between items-center p-4 bg-gray-50 rounded-lg">
+                        <div>
+                          <div className="font-medium text-gray-800">{score.topic}</div>
+                          <div className="text-sm text-gray-600">
+                            {new Date(score.date).toLocaleDateString()}
+                          </div>
+                        </div>
+                        <div className={`text-2xl font-bold ${
+                          (score.score / score.total) >= 0.8 ? 'text-green-600' : 
+                          (score.score / score.total) >= 0.6 ? 'text-yellow-600' : 
+                          'text-red-600'
+                        }`}>
+                          {score.score}/{score.total}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {userScores.length === 0 && (
+                <div className="text-center py-20">
+                  <Zap className="w-20 h-20 text-gray-400 mx-auto mb-4" />
+                  <p className="text-xl text-gray-600">No data yet! Start taking quizzes to see your analytics.</p>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        // ============ USER PROFILE ============
+        function UserProfile({ user, onLogout, onUpdateProfile }) {
+          const [isEditing, setIsEditing] = useState(false);
+          const [formData, setFormData] = useState({
+            name: user.name,
+            email: user.email
+          });
+
+          const handleSave = () => {
+            if (Auth.updateProfile(user.email, { name: formData.name })) {
+              onUpdateProfile({ ...user, name: formData.name });
+              setIsEditing(false);
+            }
+          };
+
+          const handleChange = (e) => {
+            setFormData({
+              ...formData,
+              [e.target.name]: e.target.value
+            });
+          };
+
+          return (
+            <div className="max-w-2xl mx-auto bg-white rounded-xl shadow-xl p-8">
+              <h2 className="text-2xl font-bold text-gray-800 mb-6">Your Profile</h2>
+              
+              <div className="space-y-6">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center">
+                    <User className="w-8 h-8 text-indigo-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-semibold text-gray-800">{user.name}</h3>
+                    <p className="text-gray-600">{user.email}</p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        name="name"
+                        value={formData.name}
+                        onChange={handleChange}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      />
+                    ) : (
+                      <p className="text-gray-800">{user.name}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <p className="text-gray-800">{user.email}</p>
+                  </div>
+                </div>
+
+                <div className="flex gap-4 pt-4">
+                  {isEditing ? (
+                    <>
+                      <button
+                        onClick={handleSave}
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
+                      >
+                        Save Changes
+                      </button>
+                      <button
+                        onClick={() => {
+                          setIsEditing(false);
+                          setFormData({ name: user.name, email: user.email });
+                        }}
+                        className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      onClick={() => setIsEditing(true)}
+                      className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
+                    >
+                      Edit Profile
+                    </button>
+                  )}
+                  
+                  <button
+                    onClick={onLogout}
+                    className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition ml-auto flex items-center gap-2"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    Logout
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        // ============ MAIN APP ============
+        function LearnHub() {
+          const [currentPage, setCurrentPage] = useState('home');
+          const [user, setUser] = useState(null);
+          const [showAuth, setShowAuth] = useState(true);
+
+          useEffect(() => {
+            // Check if user is already logged in
+            const currentUser = Storage.get('currentUser');
+            if (currentUser) {
+              setUser(currentUser);
+              setShowAuth(false);
+            }
+          }, []);
+
+          const handleLogin = (userData) => {
+            setUser(userData);
+            Storage.save('currentUser', userData);
+            setShowAuth(false);
+          };
+
+          const handleSignup = (userData) => {
+            setUser(userData);
+            Storage.save('currentUser', userData);
+            setShowAuth(false);
+          };
+
+          const handleLogout = () => {
+            setUser(null);
+            Storage.remove('currentUser');
+            setShowAuth(true);
+            setCurrentPage('home');
+          };
+
+          const handleUpdateProfile = (updatedUser) => {
+            setUser(updatedUser);
+            Storage.save('currentUser', updatedUser);
+          };
+
+          const renderPage = () => {
+            if (!user) return null;
+            
+            switch(currentPage) {
+              case 'chatbot': return <Chatbot user={user} />;
+              case 'quiz': return <QuizGenerator user={user} />;
+              case 'flashcards': return <FlashcardGenerator />;
+              case 'notes': return <NotesGenerator />;
+              case 'timer': return <StudyTimer />;
+              case 'analytics': return <Analytics user={user} />;
+              case 'profile': return <UserProfile user={user} onLogout={handleLogout} onUpdateProfile={handleUpdateProfile} />;
+              default: return <HomePage setCurrentPage={setCurrentPage} user={user} />;
+            }
+          };
+
+          if (showAuth) {
+            return <AuthPage onLogin={handleLogin} onSignup={handleSignup} />;
+          }
+
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+              <nav className="bg-white shadow-md sticky top-0 z-50">
+                <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+                  <button 
+                    onClick={() => setCurrentPage('home')} 
+                    className="flex items-center gap-2 text-2xl font-bold text-indigo-600 hover:text-indigo-700 transition"
+                    aria-label="Go to homepage"
+                  >
+                    <Sparkles className="w-8 h-8" />
+                    LearnHub
+                  </button>
+                  
+                  <div className="flex gap-2 flex-wrap items-center">
+                    <NavButton 
+                      icon={Home} 
+                      label="Home" 
+                      onClick={() => setCurrentPage('home')} 
+                      active={currentPage === 'home'}
+                    />
+                    <NavButton 
+                      icon={MessageSquare} 
+                      label="Chatbot" 
+                      onClick={() => setCurrentPage('chatbot')} 
+                      active={currentPage === 'chatbot'}
+                    />
+                    <NavButton 
+                      icon={Brain} 
+                      label="Quiz" 
+                      onClick={() => setCurrentPage('quiz')} 
+                      active={currentPage === 'quiz'}
+                    />
+                    <NavButton 
+                      icon={BookOpen} 
+                      label="Flashcards" 
+                      onClick={() => setCurrentPage('flashcards')} 
+                      active={currentPage === 'flashcards'}
+                    />
+                    <NavButton 
+                      icon={FileText} 
+                      label="Notes" 
+                      onClick={() => setCurrentPage('notes')} 
+                      active={currentPage === 'notes'}
+                    />
+                    <NavButton 
+                      icon={Clock} 
+                      label="Timer" 
+                      onClick={() => setCurrentPage('timer')} 
+                      active={currentPage === 'timer'}
+                    />
+                    <NavButton 
+                      icon={BarChart3} 
+                      label="Analytics" 
+                      onClick={() => setCurrentPage('analytics')} 
+                      active={currentPage === 'analytics'}
+                    />
+                    
+                    <div className="relative group">
+                      <button 
+                        onClick={() => setCurrentPage('profile')}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg bg-indigo-100 text-indigo-700 hover:bg-indigo-200 transition"
+                      >
+                        <User className="w-4 h-4" />
+                        <span className="hidden sm:inline">{user.name}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </nav>
+
+              <main className="max-w-7xl mx-auto px-4 py-8">
+                {renderPage()}
+              </main>
+            </div>
+          );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<LearnHub />);
+    </script>
+</body>
+</html>
